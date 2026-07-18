@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Panduan Pengisian Peralatan</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- React & ReactDOM -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    
+    <!-- Babel untuk JSX -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <!-- Lucide Icons (SVG versions untuk kegunaan browser tanpa npm) -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <style>
+        /* Animasi ringkas dari Tailwind (kerana versi CDN terhad sedikit) */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade-in {
+            animation: fadeIn 0.3s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 font-sans text-slate-800">
+
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        // --- ICON COMPONENTS ---
+        // Kita menggunakan ikon SVG terus kerana mengimport komponen Lucide React secara langsung melalui CDN memerlukan setup tambahan.
+        const IconFileQuestion = () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-6 h-6"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/><circle cx="10" cy="13" r="2"/><path d="m11.5 11.5-1-1"/></svg>;
+        const IconInfo = () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5 mr-2 flex-shrink-0 mt-0.5"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>;
+        const IconArrowLeft = ({className}) => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className || "w-4 h-4 mr-1"}><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>;
+        const IconRotateCcw = () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5 mr-2"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>;
+        const IconCheckSquare = () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-16 h-16"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="m9 12 2 2 4-4"/></svg>;
+        const IconXSquare = () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-16 h-16"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></svg>;
+
+        const flowData = {
+          DOKUMEN: {
+            question: "Adakah peralatan ini mempunyai dokumen KEW.PA?",
+            options: [
+              { label: "Ya (Ada KEW.PA)", next: "USIA_KEW_PA" },
+              { label: "Tidak (Tiada KEW.PA)", next: "KEFUNGSIAN_TIADA" }
+            ]
+          },
+          USIA_KEW_PA: {
+            question: "Berapakah usia peralatan tersebut?",
+            options: [
+              { label: "5 Tahun dan ke bawah ATAU masih ada warranty", next: "RESULT_WAJIB_ISI_SEMUA" },
+              { label: "Lebih dari 5 tahun ATAU tiada warranty", next: "KEFUNGSIAN_KEW_PA_LAMA" }
+            ]
+          },
+          KEFUNGSIAN_KEW_PA_LAMA: {
+            question: "Apakah status kefungsian peralatan ini?",
+            options: [
+              { label: "Boleh Guna", next: "KATEGORI_KEW_PA_LAMA" },
+              { label: "Rosak", next: "RESULT_TIDAK_ISI_ROSAK" }
+            ]
+          },
+          KATEGORI_KEW_PA_LAMA: {
+            question: "Apakah kategori peralatan ini?",
+            options: [
+              { label: "Elektrik", next: "PDP_ELEKTRIK" },
+              { label: "Bukan Elektrik", next: "PDP_BUKAN_ELEKTRIK" }
+            ]
+          },
+          PDP_ELEKTRIK: {
+            question: "Adakah peralatan ini melibatkan Pengajaran dan Pembelajaran (PdP)?",
+            note: "NOTA: Termasuk peralatan dan perabot untuk kegunaan guru.",
+            options: [
+              { label: "Ya", next: "RESULT_ISI_KOMPUTER" },
+              { label: "Tidak", next: "RESULT_ISI_MESIN_TAIP_ELEKTRIK" }
+            ]
+          },
+          PDP_BUKAN_ELEKTRIK: {
+            question: "Adakah peralatan ini melibatkan Pengajaran dan Pembelajaran (PdP)?",
+            note: "NOTA: Termasuk peralatan dan perabot untuk kegunaan guru.",
+            options: [
+              { label: "Ya", next: "RESULT_ISI_PAPAN_TULIS" },
+              { label: "Tidak", next: "RESULT_TIDAK_ISI_MESIN_TAIP_MANUAL" }
+            ]
+          },
+          KEFUNGSIAN_TIADA: {
+            question: "Apakah status kefungsian peralatan ini?",
+            note: "Nota: Usia tidak diambil kira untuk peralatan tanpa KEW.PA.",
+            options: [
+              { label: "Boleh Guna", next: "PDP_TIADA" },
+              { label: "Tidak Boleh Guna / Rosak", next: "RESULT_TIDAK_ISI_TIADA_GUNA" }
+            ]
+          },
+          PDP_TIADA: {
+            question: "Adakah peralatan ini melibatkan Pengajaran dan Pembelajaran (PdP)?",
+            note: "NOTA: Kategori Elektrik/Bukan Elektrik, termasuk peralatan/perabot kegunaan guru.",
+            options: [
+              { label: "Ya", next: "RESULT_ISI_KERUSI_MEJA" },
+              { label: "Tidak", next: "RESULT_TIDAK_ISI_DEFAULT" }
+            ]
+          }
+        };
+
+        const resultsData = {
+          RESULT_WAJIB_ISI_SEMUA: { action: "WAJIB ISI", type: "success", example: "Semua Peralatan", highlight: "Boleh guna atau rosak" },
+          RESULT_TIDAK_ISI_ROSAK: { action: "TIDAK PERLU ISI", type: "error", example: "Semua Peralatan", highlight: "Kerana rosak dan melebihi 5 tahun" },
+          RESULT_ISI_KOMPUTER: { action: "ISI", type: "success", example: "Komputer" },
+          RESULT_ISI_MESIN_TAIP_ELEKTRIK: { action: "ISI", type: "success", example: "Mesin Taip Elektrik" },
+          RESULT_ISI_PAPAN_TULIS: { action: "ISI", type: "success", example: "Papan Tulis" },
+          RESULT_TIDAK_ISI_MESIN_TAIP_MANUAL: { action: "TIDAK PERLU ISI", type: "error", example: "Mesin Taip Manual" },
+          RESULT_ISI_KERUSI_MEJA: { action: "ISI", type: "success", example: "Kerusi & Meja Guru/Murid" },
+          RESULT_TIDAK_ISI_TIADA_GUNA: { action: "TIDAK PERLU ISI", type: "error", example: "Semua Peralatan", highlight: "Kerana tidak boleh guna / rosak" },
+          RESULT_TIDAK_ISI_DEFAULT: { action: "TIDAK PERLU ISI", type: "error", example: "Peralatan tiada KEW.PA yang tidak melibatkan PdP" }
+        };
+
+        function App() {
+          const [currentStep, setCurrentStep] = useState('DOKUMEN');
+          const [history, setHistory] = useState([]);
+          
+          const handleOptionClick = (nextStep) => {
+            setHistory([...history, currentStep]);
+            setCurrentStep(nextStep);
+          };
+
+          const handleBack = () => {
+            if (history.length > 0) {
+              const newHistory = [...history];
+              const previousStep = newHistory.pop();
+              setHistory(newHistory);
+              setCurrentStep(previousStep);
+            }
+          };
+
+          const handleReset = () => {
+            setHistory([]);
+            setCurrentStep('DOKUMEN');
+          };
+
+          const isResult = currentStep.startsWith('RESULT_');
+          const currentData = isResult ? resultsData[currentStep] : flowData[currentStep];
+
+          return (
+            <div className="min-h-screen flex items-center justify-center p-4">
+              <div className="max-w-md w-full bg-white rounded-2xl shadow-xl overflow-hidden flex flex-col">
+                
+                {/* Header */}
+                <div className="bg-blue-700 text-white p-5 text-center">
+                  <h1 className="font-bold text-lg leading-tight">Panduan Pengisian Peralatan</h1>
+                  <p className="text-blue-100 text-sm mt-1">Selain Radas/Barangan Makmal Sains</p>
+                </div>
+
+                {/* Content Area */}
+                <div className="p-6 flex-grow">
+                  
+                  {/* Progress / Navigation */}
+                  {history.length > 0 && !isResult && (
+                    <button 
+                      onClick={handleBack}
+                      className="flex items-center text-sm text-slate-500 hover:text-blue-600 mb-6 transition-colors"
+                    >
+                      <IconArrowLeft />
+                      Kembali
+                    </button>
+                  )}
+
+                  {/* QUESTION VIEW */}
+                  {!isResult && (
+                    <div className="animate-fade-in">
+                      <div className="flex items-start mb-6">
+                        <div className="bg-blue-100 p-3 rounded-full mr-4 text-blue-600">
+                          <IconFileQuestion />
+                        </div>
+                        <div>
+                          <h2 className="text-xl font-semibold text-slate-800 leading-snug">
+                            {currentData.question}
+                          </h2>
+                        </div>
+                      </div>
+
+                      {currentData.note && (
+                        <div className="bg-amber-50 border border-amber-200 text-amber-800 text-sm p-3 rounded-lg flex items-start mb-6">
+                          <IconInfo />
+                          <p>{currentData.note}</p>
+                        </div>
+                      )}
+
+                      <div className="space-y-3 mt-4">
+                        {currentData.options.map((option, index) => (
+                          <button
+                            key={index}
+                            onClick={() => handleOptionClick(option.next)}
+                            className="w-full text-left p-4 rounded-xl border-2 border-slate-200 hover:border-blue-500 hover:bg-blue-50 transition-all duration-200 flex items-center justify-between group"
+                          >
+                            <span className="font-medium text-slate-700 group-hover:text-blue-700">
+                              {option.label}
+                            </span>
+                            <div className="w-5 h-5 rounded-full border-2 border-slate-300 group-hover:border-blue-500 flex items-center justify-center">
+                              <div className="w-2.5 h-2.5 bg-blue-500 rounded-full opacity-0 group-hover:opacity-100 transition-opacity"></div>
+                            </div>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* RESULT VIEW */}
+                  {isResult && (
+                    <div className="text-center animate-fade-in">
+                      <div className="flex justify-center mb-6">
+                        {currentData.type === 'success' ? (
+                          <div className="bg-green-100 p-5 rounded-full text-green-600 shadow-sm border-4 border-white ring-4 ring-green-50">
+                            <IconCheckSquare />
+                          </div>
+                        ) : (
+                          <div className="bg-red-100 p-5 rounded-full text-red-500 shadow-sm border-4 border-white ring-4 ring-red-50">
+                            <IconXSquare />
+                          </div>
+                        )}
+                      </div>
+                      
+                      <p className="text-sm uppercase tracking-widest font-semibold text-slate-400 mb-2">Keputusan Sistem</p>
+                      
+                      <h2 className={`text-4xl font-black mb-6 ${currentData.type === 'success' ? 'text-green-600' : 'text-red-600'}`}>
+                        {currentData.action}
+                      </h2>
+
+                      <div className="bg-slate-100 p-4 rounded-xl mb-8">
+                        <p className="text-slate-500 text-sm font-medium mb-1">Contoh Peralatan:</p>
+                        <p className="text-lg font-bold text-slate-800">{currentData.example}</p>
+                        {currentData.highlight && (
+                          <p className="text-sm text-slate-500 mt-2 italic">({currentData.highlight})</p>
+                        )}
+                      </div>
+
+                      <div className="flex flex-col gap-3">
+                        <button 
+                          onClick={handleBack}
+                          className="w-full py-3 px-4 bg-white border-2 border-slate-200 text-slate-700 font-semibold rounded-xl hover:bg-slate-50 transition-colors flex items-center justify-center"
+                        >
+                          <IconArrowLeft className="w-5 h-5 mr-2" />
+                          Ubah Jawapan Terakhir
+                        </button>
+                        
+                        <button 
+                          onClick={handleReset}
+                          className="w-full py-3 px-4 bg-slate-800 text-white font-semibold rounded-xl hover:bg-slate-900 transition-colors flex items-center justify-center shadow-md"
+                        >
+                          <IconRotateCcw />
+                          Mula Semula
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                </div>
+              </div>
+            </div>
+          );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
